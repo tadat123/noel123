@@ -1,0 +1,14 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Environment & local files
+.env
+.env.*
+*.local
+
+# OS & editor files
+.DS_Store
+Thumbs.db

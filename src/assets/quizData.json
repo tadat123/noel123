@@ -1,0 +1,116 @@
+[
+  {
+    "id": "piece-1",
+    "order": 1,
+    "targetPart": "tier-0",
+    "pieceName": "Mảnh 1: Tầng Lá Nền Tảng",
+    "stationName": "Góc Đèn Lồng Băng",
+    "spawnPosition": [-5.2, 0.75, 2.4],
+    "beaconColor": "#4cc9f0",
+    "question": "Ông già Noel thường đi phát quà vào đêm nào bằng xe trượt tuyết kéo bởi đàn tuần lộc?",
+    "options": [
+      "Đêm 24 rạng sáng 25 tháng 12",
+      "Đêm 31 tháng 12",
+      "Đêm 14 tháng 2",
+      "Đêm rằm tháng 8"
+    ],
+    "correctIndex": 0,
+    "hint": "Gợi ý: Ngay trước ngày lễ Giáng sinh chính thức 25/12 đó!",
+    "successNote": "Chính xác! Tầng lá vững chãi nhất đã bay về gốc cây thông rồi!"
+  },
+  {
+    "id": "piece-2",
+    "order": 2,
+    "targetPart": "tier-1",
+    "pieceName": "Mảnh 2: Tầng Lá Ấm Áp",
+    "stationName": "Đồi Người Tuyết",
+    "spawnPosition": [-4.6, 0.75, -3.5],
+    "beaconColor": "#ffd166",
+    "question": "Chú tuần lộc nổi tiếng dẫn đầu đoàn xe của ông già Noel có chiếc mũi màu gì phát sáng trong sương mù?",
+    "options": [
+      "Màu xanh lá",
+      "Màu đỏ rực",
+      "Màu tím pastel",
+      "Màu xanh dương"
+    ],
+    "correctIndex": 1,
+    "hint": "Gợi ý: Chú tên là Rudolph, chiếc mũi cùng màu với áo ông già Noel!",
+    "successNote": "Chuẩn luôn! Rudolph chiếc mũi đỏ đã soi đường mang Mảnh 2 về cây thông!"
+  },
+  {
+    "id": "piece-3",
+    "order": 3,
+    "targetPart": "tier-2",
+    "pieceName": "Mảnh 3: Tầng Lá Sắc Màu",
+    "stationName": "Cổng Tuyết Phía Bắc",
+    "spawnPosition": [0.4, 0.75, -5.8],
+    "beaconColor": "#ff70a6",
+    "question": "Món kẹo truyền thống hình chiếc gậy sọc đỏ trắng dịp Giáng sinh thường có vị gì đặc trưng?",
+    "options": [
+      "Vị sầu riêng",
+      "Vị trà xanh",
+      "Vị bạc hà the mát",
+      "Vị phô mai"
+    ],
+    "correctIndex": 2,
+    "hint": "Gợi ý: Ăn vào rất mát cổ họng giống hương của lá bạc hà (peppermint)!",
+    "successNote": "Tuyệt vời! Tầng lá giữa ngập tràn sắc màu đã vào đúng khớp!"
+  },
+  {
+    "id": "piece-4",
+    "order": 4,
+    "targetPart": "tier-3",
+    "pieceName": "Mảnh 4: Tầng Lá Nụ Cười",
+    "stationName": "Rừng Kẹo Gậy",
+    "spawnPosition": [5.1, 0.75, -2.6],
+    "beaconColor": "#a855f7",
+    "question": "Trẻ em thường treo vật gì bên cạnh lò sưởi hoặc đầu giường vào đêm Noel để chờ nhận quà?",
+    "options": [
+      "Chiếc ô đi mưa",
+      "Chiếc tất (vớ) dài",
+      "Đôi dép lê",
+      "Chiếc balo đi học"
+    ],
+    "correctIndex": 1,
+    "hint": "Gợi ý: Thứ dùng để giữ ấm đôi bàn chân vào mùa đông đấy!",
+    "successNote": "Giỏi quá! Mảnh 4 đã bay về và đánh thức khuôn mặt đáng yêu của cây thông!"
+  },
+  {
+    "id": "piece-5",
+    "order": 5,
+    "targetPart": "tier-4",
+    "pieceName": "Mảnh 5: Tầng Lá Đỉnh Cao",
+    "stationName": "Trạm Băng Giá Đông",
+    "spawnPosition": [5.4, 0.75, 2.8],
+    "beaconColor": "#2a9d8f",
+    "question": "Bài hát Giáng sinh kinh điển 'Jingle Bells' nhắc đến âm thanh vui tai của vật gì?",
+    "options": [
+      "Tiếng trống trường",
+      "Tiếng chuông leng keng",
+      "Tiếng còi tàu hỏa",
+      "Tiếng sóng biển"
+    ],
+    "correctIndex": 1,
+    "hint": "Gợi ý: 'Bells' trong tiếng Anh nghĩa là những chiếc chuông nhỏ!",
+    "successNote": "Leng keng! Chỉ còn đúng 1 mảnh cuối cùng nữa thôi là cây thông hoàn thiện!"
+  },
+  {
+    "id": "piece-6",
+    "order": 6,
+    "targetPart": "star",
+    "pieceName": "Mảnh 6: Ngôi Sao Giáng Sinh",
+    "stationName": "Bệ Đá Bí Ẩn Phía Nam",
+    "spawnPosition": [0.2, 0.85, 5.6],
+    "beaconColor": "#ffb703",
+    "question": "Vật biểu tượng nào thường được gắn trên đỉnh cao nhất của cây thông Noel để tỏa sáng?",
+    "options": [
+      "Ngôi sao lấp lánh",
+      "Chiếc đồng hồ báo thức",
+      "Quả dưa hấu",
+      "Quyển sách giáo khoa"
+    ],
+    "correctIndex": 0,
+    "hint": "Gợi ý: Thứ tỏa sáng rực rỡ trên bầu trời đêm!",
+    "successNote": "Xuất sắc! Ngôi Sao Giáng Sinh đã tỏa sáng — cây thông chính thức hồi sinh!"
+  }
+]

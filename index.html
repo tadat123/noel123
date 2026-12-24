@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="night">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0f172a" id="meta-theme-color" />
+    <title>Giải Cứu Cây Thông 6 Mảnh — 3D Giáng Sinh</title>
+    <link rel="stylesheet" href="/src/styles/main.css" />
+  </head>
+  <body>
+    <div id="canvas-container" aria-label="Thế giới 3D Giải Cứu Cây Thông Giáng Sinh"></div>
+
+    <!-- Top HUD Overlay (revealed after character selection) -->
+    <header id="hud-top" class="hud-top hud-hidden">
+      <div class="hud-left">
+        <div id="puzzle-progress" class="progress-pill puzzle-pill glass" aria-label="Tiến độ mảnh ghép cây thông">
+          <span aria-hidden="true">🎄</span>
+          <span id="puzzle-count">0 / 6</span>
+          <span class="progress-dots" id="puzzle-dots" aria-hidden="true">
+            <span class="progress-dot"></span>
+            <span class="progress-dot"></span>
+            <span class="progress-dot"></span>
+            <span class="progress-dot"></span>
+            <span class="progress-dot"></span>
+            <span class="progress-dot"></span>
+          </span>
+        </div>
+
+        <div id="hint-badge" class="hint-badge glass" role="status">
+          Đi theo cột sáng để tìm 6 mảnh cây thông nhé! 🎄
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button id="btn-guide" class="hud-action-pill glass" type="button" aria-label="Chỉ đường đến mảnh ghép gần nhất">
+          <span aria-hidden="true">🧭</span>
+          <span class="hud-btn-text">Chỉ đường</span>
+        </button>
+
+        <div id="gift-progress" class="progress-pill glass" aria-label="Số hộp quà đã mở">
+          <span aria-hidden="true">🎁</span>
+          <span id="gift-count">0 / 6</span>
+        </div>
+
+        <button id="btn-help" class="hud-icon-btn glass" type="button" aria-label="Xem hướng dẫn chơi">
+          ?
+        </button>
+      </div>
+    </header>
+
+    <!-- Proximity Action Button (shown when <= 1.6 units from a piece) -->
+    <button id="btn-open-quiz" class="proximity-btn glass hidden" type="button">
+      ✨ Mở thử thách
+    </button>
+
+    <!-- Virtual Joystick (bottom-left on touch/mobile screens) -->
+    <div id="virtual-joystick" class="virtual-joystick hidden" aria-label="Joystick di chuyển nhân vật">
+      <div class="joystick-ring"></div>
+      <div id="joystick-knob" class="joystick-knob"></div>
+    </div>
+
+    <!-- Playful Troll Toast -->
+    <div
+      id="troll-toast"
+      class="troll-toast glass hidden"
+      role="alert"
+      aria-live="assertive"
+    ></div>
+
+    <!-- Bottom Center Glassmorphism Controls (Phase 1 preserved) -->
+    <nav id="controls-bar" class="controls-bar glass hud-hidden" aria-label="Điều khiển cảnh 3D">
+      <button
+        id="btn-theme"
+        class="ctrl-btn"
+        type="button"
+        aria-label="Chuyển đổi chế độ Đêm và Ngày Pastel"
+      >
+        <span class="ctrl-icon" id="theme-icon" aria-hidden="true">🌙</span>
+        <span class="ctrl-label" id="theme-label">Đêm</span>
+      </button>
+
+      <button
+        id="btn-snow"
+        class="ctrl-btn"
+        type="button"
+        aria-label="Lắc tuyết tạo bão tuyết"
+      >
+        <span class="ctrl-icon" aria-hidden="true">❄️</span>
+        <span class="ctrl-label">Lắc tuyết</span>
+      </button>
+
+      <button
+        id="btn-audio"
+        class="ctrl-btn active"
+        type="button"
+        aria-label="Bật hoặc tắt âm thanh"
+        aria-pressed="true"
+      >
+        <span class="ctrl-icon" id="audio-icon" aria-hidden="true">🔊</span>
+        <span class="ctrl-label" id="audio-label">Âm thanh</span>
+      </button>
+
+      <button
+        id="btn-share"
+        class="ctrl-btn"
+        type="button"
+        aria-label="Tạo link lời chúc tặng bạn"
+      >
+        <span class="ctrl-icon" aria-hidden="true">🎁</span>
+        <span class="ctrl-label">Tạo link tặng bạn</span>
+      </button>
+    </nav>
+
+    <!-- Character Select Modal (initial screen) -->
+    <div
+      id="char-select-modal"
+      class="modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="char-select-title"
+    >
+      <div class="modal-backdrop"></div>
+      <article class="modal-card char-select-card glass">
+        <span class="modal-chip">Mini-Game 3D Giáng Sinh 🎄</span>
+        <h1 id="char-select-title" class="modal-title">Giải Cứu Cây Thông 6 Mảnh</h1>
+
+        <div class="char-preview-wrap">
+          <canvas id="char-preview-canvas" width="220" height="220" aria-label="Xem trước nhân vật 3D"></canvas>
+          <span class="char-preview-hint">Kéo để xoay nhân vật</span>
+        </div>
+
+        <p id="char-tagline" class="char-tagline">Năng động, thích trượt tuyết và săn quà</p>
+
+        <div class="gender-grid" role="group" aria-label="Chọn nhân vật">
+          <button id="btn-gender-boy" class="gender-card active" type="button" aria-pressed="true">
+            <span class="gender-emoji" aria-hidden="true">👦</span>
+            <span class="gender-name">Bé Trai Noel</span>
+          </button>
+          <button id="btn-gender-girl" class="gender-card" type="button" aria-pressed="false">
+            <span class="gender-emoji" aria-hidden="true">👧</span>
+            <span class="gender-name">Bé Gái Tuyết</span>
+          </button>
+        </div>
+
+        <label class="sr-only" for="player-name-input">Tên của bạn</label>
+        <input
+          id="player-name-input"
+          class="share-input"
+          type="text"
+          maxlength="40"
+          placeholder="Nhập tên của bạn (tuỳ chọn)..."
+          autocomplete="off"
+        />
+
+        <button id="btn-start-game" class="modal-primary-btn full-btn" type="button">
+          Bắt đầu phiêu lưu ✨
+        </button>
+      </article>
+    </div>
+
+    <!-- 3-Step Onboarding Tutorial Modal -->
+    <div
+      id="tutorial-modal"
+      class="modal hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="tutorial-title"
+    >
+      <div class="modal-backdrop" id="tutorial-backdrop"></div>
+      <article class="modal-card tutorial-card glass">
+        <button id="tutorial-close-x" class="modal-close-x" type="button" aria-label="Đóng hướng dẫn">
+          ✕
+        </button>
+        <span class="modal-chip">Hướng dẫn nhanh 📖</span>
+        <h2 id="tutorial-title" class="modal-title">Cách chơi trong 3 bước</h2>
+
+        <ol class="tutorial-steps">
+          <li class="tutorial-step">
+            <span class="step-num">1</span>
+            <div>
+              <strong>Di chuyển nhân vật</strong>
+              <p id="tut-step1-desc">
+                Dùng phím WASD / Mũi tên để di chuyển, hoặc Click thẳng lên mặt tuyết để nhân vật đi tới.
+              </p>
+            </div>
+          </li>
+          <li class="tutorial-step">
+            <span class="step-num">2</span>
+            <div>
+              <strong>Tìm 6 mảnh cây thông</strong>
+              <p>Đi theo mũi tên vàng dưới chân, cột tia sáng dọc hoặc bấm nút 🧭 Chỉ đường để tìm đủ 6 trạm.</p>
+            </div>
+          </li>
+          <li class="tutorial-step">
+            <span class="step-num">3</span>
+            <div>
+              <strong>Mở thử thách &amp; lắp ghép</strong>
+              <p>Lại gần rồi bấm <strong>“✨ Mở thử thách”</strong> (hoặc chạm thẳng vào mảnh) và trả lời câu hỏi để ghép về cây thông!</p>
+            </div>
+          </li>
+        </ol>
+
+        <button id="btn-close-tutorial" class="modal-primary-btn full-btn" type="button">
+          Bắt đầu ngay! 🎄
+        </button>
+      </article>
+    </div>
+
+    <!-- Quiz Modal -->
+    <div
+      id="quiz-modal"
+      class="modal hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="quiz-question"
+    >
+      <div class="modal-backdrop" id="quiz-backdrop"></div>
+      <article id="quiz-card" class="modal-card quiz-card glass">
+        <button id="quiz-close-x" class="modal-close-x" type="button" aria-label="Đóng câu hỏi">
+          ✕
+        </button>
+        <span id="quiz-chip" class="modal-chip">Mảnh 1</span>
+        <h2 id="quiz-question" class="quiz-question"></h2>
+        <div id="quiz-options" class="quiz-options"></div>
+        <p id="quiz-feedback" class="quiz-feedback hidden" aria-live="polite"></p>
+      </article>
+    </div>
+
+    <!-- Victory Modal -->
+    <div
+      id="victory-modal"
+      class="modal hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="victory-title"
+    >
+      <div class="modal-backdrop"></div>
+      <article class="modal-card glass">
+        <span class="modal-chip">Hoàn thành 6 / 6 🎉</span>
+        <h2 id="victory-title" class="modal-title">Cây Thông Đã Hồi Sinh! 🌟</h2>
+        <p id="victory-message" class="modal-message"></p>
+        <button id="btn-enter-free-roam" class="modal-primary-btn full-btn" type="button">
+          Đi dạo &amp; Mở quà thôi! 🎁
+        </button>
+      </article>
+    </div>
+
+    <!-- Gift Wish Modal (Phase 1 preserved) -->
+    <div
+      id="wish-modal"
+      class="modal hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="wish-title"
+    >
+      <div class="modal-backdrop" id="wish-backdrop"></div>
+      <article class="modal-card glass">
+        <button id="wish-close-x" class="modal-close-x" type="button" aria-label="Đóng hộp lời chúc">
+          ✕
+        </button>
+        <span id="wish-chip" class="modal-chip">Hộp Quà</span>
+        <h2 id="wish-title" class="modal-title">Lời Chúc Giáng Sinh</h2>
+        <p id="wish-message" class="modal-message"></p>
+        <button id="wish-close-btn" class="modal-primary-btn" type="button">
+          Đóng lại ✨
+        </button>
+      </article>
+    </div>
+
+    <!-- Shareable Link (?to=) Modal (Phase 1 preserved) -->
+    <div
+      id="share-modal"
+      class="modal hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="share-title"
+    >
+      <div class="modal-backdrop" id="share-backdrop"></div>
+      <article class="modal-card glass">
+        <button id="share-close-x" class="modal-close-x" type="button" aria-label="Đóng hộp tạo link">
+          ✕
+        </button>
+        <span class="modal-chip">Cá nhân hóa 🎄</span>
+        <h2 id="share-title" class="modal-title">Tạo link tặng bạn</h2>
+        <p class="modal-subtitle">
+          Nhập tên người nhận để lời chúc trong cả 6 hộp quà đều gọi đúng tên ấy!
+        </p>
+
+        <label class="sr-only" for="recipient-input">Tên người nhận</label>
+        <input
+          id="recipient-input"
+          class="share-input"
+          type="text"
+          maxlength="40"
+          placeholder="Nhập tên người nhận (vd: Linh)..."
+          autocomplete="off"
+        />
+
+        <div class="share-preview-box" id="share-preview-box" aria-live="polite">
+          <span id="share-url-preview"></span>
+        </div>
+
+        <div class="share-actions">
+          <button id="btn-copy-link" class="modal-primary-btn" type="button">
+            Sao chép link 📋
+          </button>
+          <button id="share-close-btn" class="modal-secondary-btn" type="button">
+            Đóng
+          </button>
+        </div>
+      </article>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
