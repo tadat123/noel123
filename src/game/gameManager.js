@@ -4,6 +4,7 @@ import { CHARACTER_CONFIG } from '../assets/characterConfig.js';
 import { stripEmoji } from '../utils/text.js';
 import { createCharacterPreviewStage } from './createCharacter.js';
 import { createPrizeWheel } from './createPrizeWheel.js';
+import { getSpinStatus } from '../services/spinService.js';
 
 const PROXIMITY_TRIGGER_DIST = 1.6;
 const DIRECT_TAP_DIST = 2.0;
@@ -35,6 +36,7 @@ export function createGameManager({
   let lastNearbyId = null;
   let collectedCount = 0;
   let quizLocked = false;
+  let startUnlocked = false;
   const totalPieces = puzzlePieces.pieces.length;
 
   // --- Character Select Live 3D Preview Stage ---
@@ -138,6 +140,7 @@ export function createGameManager({
 
   // --- Start Adventure from Character Select ---
   function confirmCharacterStart() {
+    if (!startUnlocked) return;
     const rawInput = dom.playerNameInput
       ? dom.playerNameInput.value
       : initialRecipientName || '';
@@ -546,9 +549,68 @@ export function createGameManager({
     return false;
   }
 
+  function applyReturnedPlayer(status) {
+    const claimedName = stripEmoji(status.player_name || '').trim().slice(0, 40);
+    if (claimedName) {
+      playerName = claimedName;
+      if (typeof onPlayerNameChange === 'function') {
+        onPlayerNameChange(claimedName);
+      }
+      if (dom.playerNameInput) dom.playerNameInput.value = claimedName;
+    }
+
+    if (previewStage) {
+      previewStage.dispose();
+      previewStage = null;
+    }
+
+    character.setGender(selectedGender, false);
+    dom.charSelectModal?.classList.add('hidden');
+    dom.hudTop?.classList.remove('hud-hidden');
+    dom.controlsBar?.classList.remove('hud-hidden');
+
+    puzzlePieces.collectAllInstant();
+    puzzlePieces.pieces.forEach((piece) => {
+      tree.revealPart(piece.data.targetPart);
+    });
+    collectedCount = totalPieces;
+    setProgressUI();
+
+    const target = character.group.position.clone();
+    target.y += 0.95;
+    sceneApi.snapFollowTarget(target);
+    triggerVictorySequence();
+  }
+
+  async function checkReturningPlayer() {
+    if (dom.btnStartGame) {
+      dom.btnStartGame.disabled = true;
+      dom.btnStartGame.textContent = 'Đang kiểm tra quà…';
+    }
+
+    let status = null;
+    try {
+      status = await getSpinStatus();
+    } catch {
+      status = null;
+    }
+
+    if (status && status.has_spun) {
+      applyReturnedPlayer(status);
+      return;
+    }
+
+    startUnlocked = true;
+    if (dom.btnStartGame) {
+      dom.btnStartGame.disabled = false;
+      dom.btnStartGame.textContent = 'Bắt đầu';
+    }
+  }
+
   // Initially hide gameplay HUD & joystick until character is selected
   setControlsActive();
   setProgressUI();
+  checkReturningPlayer();
 
   return {
     getState: () => state,

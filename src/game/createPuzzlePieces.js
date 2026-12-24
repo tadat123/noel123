@@ -260,6 +260,16 @@ export function createPuzzlePieces(getSnowSurfaceY) {
     if (slot) slot.visible = false;
   }
 
+  function collectAllInstant() {
+    pieces.forEach((entry) => {
+      entry.collected = true;
+      entry.collectible.visible = false;
+      entry.beacon.visible = false;
+      entry.ring.visible = false;
+      hideGhostSlot(entry.data.targetPart);
+    });
+  }
+
   function getNearestUncollected(fromPos) {
     let best = null;
     let bestDistSq = Infinity;
@@ -357,6 +367,7 @@ export function createPuzzlePieces(getSnowSurfaceY) {
     pedestalObstacles,
     getNearestUncollected,
     hideGhostSlot,
+    collectAllInstant,
     flyPieceToTree,
     update,
   };

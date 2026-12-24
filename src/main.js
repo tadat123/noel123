@@ -40,6 +40,7 @@ function createAudioUnlocker() {
       if (ctx.state === 'suspended') {
         ctx.resume().catch(() => {});
       }
+      festiveAudio.startCarol();
       unlocked = true;
       cleanup();
     } catch {
