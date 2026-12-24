@@ -1,4 +1,9 @@
 import gsap from 'gsap';
+import {
+  getSpinStatus,
+  spinWheelRemote,
+  claimPrizeRemote,
+} from '../services/spinService.js';
 
 export const PRIZES = [
   {
@@ -60,20 +65,30 @@ export function computeWinningAngleDeg(currentAngleDeg, winIndex, jitterDeg = 0,
 }
 
 /**
- * Interactive Retina Canvas 2D Prize Spin Wheel with paper/ink print style,
- * GSAP deceleration, peg-click Web Audio ticks, and pointer bounce.
+ * Interactive Retina Canvas 2D Prize Spin Wheel backed by Supabase RPC:
+ * - Strictly 1 spin per IP address (server-selected prize).
+ * - Mandatory player name entry required to claim the prize.
  */
 export function createPrizeWheel({
   canvasEl,
   pointerEl,
   spinBtnEl,
+  statusMsgEl,
   resultBoxEl,
   resultKickerEl,
   resultTitleEl,
   resultDescEl,
+  claimFormEl,
+  claimNameInputEl,
+  claimErrorEl,
+  claimBtnEl,
+  claimedBoxEl,
+  claimedNameEl,
   audio,
-  getPlayerName,
+  getRawPlayerName,
+  onNameClaimed,
   onPrizeWon,
+  showToast,
 }) {
   const LOGICAL_SIZE = 340;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -160,8 +175,43 @@ export function createPrizeWheel({
 
   const wheelState = { angleDeg: 0 };
   let isSpinning = false;
+  let isClaiming = false;
   let lastPegIdx = Math.floor((wheelState.angleDeg + 90) / 60);
   let activeTween = null;
+
+  function findPrizeIndex(prizeId) {
+    const idx = PRIZES.findIndex((p) => p.id === prizeId);
+    return idx >= 0 ? idx : 0;
+  }
+
+  function snapToPrize(prizeId) {
+    const idx = findPrizeIndex(prizeId);
+    wheelState.angleDeg = computeWinningAngleDeg(0, idx, 0, 0);
+    lastPegIdx = Math.floor((wheelState.angleDeg + 90) / 60);
+    canvasEl.style.transform = `rotate(${wheelState.angleDeg.toFixed(2)}deg)`;
+  }
+
+  function setStatus(text, isError = false) {
+    if (!statusMsgEl) return;
+    if (!text) {
+      statusMsgEl.textContent = '';
+      statusMsgEl.className = 'wheel-status hidden';
+      return;
+    }
+    statusMsgEl.textContent = text;
+    statusMsgEl.className = isError ? 'wheel-status is-error' : 'wheel-status';
+  }
+
+  function setClaimError(text) {
+    if (!claimErrorEl) return;
+    if (!text) {
+      claimErrorEl.textContent = '';
+      claimErrorEl.classList.add('hidden');
+      return;
+    }
+    claimErrorEl.textContent = text;
+    claimErrorEl.classList.remove('hidden');
+  }
 
   function kickPointer() {
     if (!pointerEl) return;
@@ -170,19 +220,125 @@ export function createPrizeWheel({
     pointerEl.classList.add('tick');
   }
 
-  function spin() {
+  function renderOutcome(record, { alreadySpunNotice = false } = {}) {
+    const prize = PRIZES[findPrizeIndex(record.prize_id)];
+
+    // Permanently hide spin button once this IP has used its 1 spin
+    if (spinBtnEl) {
+      spinBtnEl.classList.add('hidden');
+      spinBtnEl.disabled = true;
+    }
+
+    if (resultTitleEl) resultTitleEl.textContent = prize.label;
+    if (resultDescEl) resultDescEl.textContent = prize.desc;
+
+    if (record.is_claimed) {
+      if (resultKickerEl) {
+        resultKickerEl.textContent = alreadySpunNotice
+          ? 'Lượt quay của IP này đã dùng'
+          : 'Đã ghi nhận phần quà';
+      }
+      claimFormEl?.classList.add('hidden');
+      claimedBoxEl?.classList.remove('hidden');
+      if (claimedNameEl) claimedNameEl.textContent = record.player_name || '';
+      setClaimError('');
+    } else {
+      if (resultKickerEl) {
+        resultKickerEl.textContent = alreadySpunNotice
+          ? 'IP này đã quay — chưa xác nhận tên'
+          : 'Quay thành công — điền tên để nhận quà';
+      }
+      claimedBoxEl?.classList.add('hidden');
+      claimFormEl?.classList.remove('hidden');
+      setClaimError('');
+      if (claimBtnEl) {
+        claimBtnEl.disabled = false;
+        claimBtnEl.textContent = 'Nhận quà';
+      }
+      if (claimNameInputEl && claimNameInputEl.value.trim() === '') {
+        const raw = typeof getRawPlayerName === 'function' ? getRawPlayerName() : '';
+        if (raw) claimNameInputEl.value = raw;
+      }
+    }
+
+    if (resultBoxEl) {
+      resultBoxEl.classList.remove('hidden');
+      resultBoxEl.classList.remove('pop');
+      void resultBoxEl.offsetWidth;
+      resultBoxEl.classList.add('pop');
+    }
+  }
+
+  async function prepareModal() {
+    if (isSpinning) return;
+
+    setStatus('Đang kiểm tra lượt quay…', false);
+    if (spinBtnEl) {
+      spinBtnEl.classList.remove('hidden');
+      spinBtnEl.disabled = true;
+      spinBtnEl.textContent = 'Quay';
+    }
+    resultBoxEl?.classList.add('hidden');
+
+    try {
+      const status = await getSpinStatus();
+      setStatus('');
+      if (status && status.has_spun) {
+        snapToPrize(status.prize_id);
+        renderOutcome(status, { alreadySpunNotice: true });
+      } else if (spinBtnEl) {
+        spinBtnEl.classList.remove('hidden');
+        spinBtnEl.disabled = false;
+        spinBtnEl.textContent = 'Quay';
+      }
+    } catch (err) {
+      setStatus(err.message || 'Không kiểm tra được lượt quay.', true);
+      if (spinBtnEl) {
+        spinBtnEl.classList.remove('hidden');
+        spinBtnEl.disabled = false;
+        spinBtnEl.textContent = 'Quay';
+      }
+    }
+  }
+
+  async function spin() {
     if (isSpinning) return;
     isSpinning = true;
 
+    setStatus('');
     if (spinBtnEl) {
       spinBtnEl.disabled = true;
-      spinBtnEl.textContent = 'Đang quay…';
+      spinBtnEl.textContent = 'Đang lấy lượt…';
     }
-    if (resultBoxEl) {
-      resultBoxEl.classList.add('hidden');
+    resultBoxEl?.classList.add('hidden');
+
+    let res;
+    try {
+      res = await spinWheelRemote();
+    } catch (err) {
+      isSpinning = false;
+      setStatus(err.message || 'Không kết nối được máy chủ nhận quà.', true);
+      if (spinBtnEl) {
+        spinBtnEl.classList.remove('hidden');
+        spinBtnEl.disabled = false;
+        spinBtnEl.textContent = 'Quay';
+      }
+      return;
     }
 
-    const winIdx = Math.floor(Math.random() * PRIZES.length);
+    if (res.already_spun) {
+      isSpinning = false;
+      snapToPrize(res.prize_id);
+      renderOutcome(res, { alreadySpunNotice: true });
+      showToast?.('Địa chỉ IP này đã sử dụng lượt quay rồi.');
+      return;
+    }
+
+    if (spinBtnEl) {
+      spinBtnEl.textContent = 'Đang quay…';
+    }
+
+    const winIdx = findPrizeIndex(res.prize_id);
     const winningPrize = PRIZES[winIdx];
     const jitterDeg = (Math.random() - 0.5) * 32;
     const fullTurns = 5 + Math.floor(Math.random() * 2);
@@ -218,24 +374,10 @@ export function createPrizeWheel({
           audio.playPrizeWin();
         }
 
-        const name = (typeof getPlayerName === 'function' ? getPlayerName() : '') || 'bạn';
-        if (resultKickerEl) {
-          resultKickerEl.textContent = `Phần quà của ${name}`;
-        }
-        if (resultTitleEl) {
-          resultTitleEl.textContent = winningPrize.label;
-        }
-        if (resultDescEl) resultDescEl.textContent = winningPrize.desc;
-        if (resultBoxEl) {
-          resultBoxEl.classList.remove('hidden');
-          resultBoxEl.classList.remove('pop');
-          void resultBoxEl.offsetWidth;
-          resultBoxEl.classList.add('pop');
-        }
+        renderOutcome(res, { alreadySpunNotice: false });
 
-        if (spinBtnEl) {
-          spinBtnEl.disabled = false;
-          spinBtnEl.textContent = 'Quay lần nữa';
+        if (!res.is_claimed && claimNameInputEl && claimNameInputEl.value.trim() === '') {
+          claimNameInputEl.focus();
         }
 
         if (typeof onPrizeWon === 'function') {
@@ -245,22 +387,66 @@ export function createPrizeWheel({
     });
   }
 
-  if (spinBtnEl) {
-    spinBtnEl.addEventListener('click', spin);
+  async function submitClaim() {
+    if (isClaiming) return;
+    const name = (claimNameInputEl?.value || '').trim();
+
+    if (!name) {
+      setClaimError('Vui lòng nhập tên của bạn để nhận quà.');
+      if (claimFormEl) {
+        claimFormEl.classList.remove('shake');
+        void claimFormEl.offsetWidth;
+        claimFormEl.classList.add('shake');
+      }
+      audio?.playWrong?.();
+      claimNameInputEl?.focus();
+      return;
+    }
+
+    isClaiming = true;
+    setClaimError('');
+    if (claimBtnEl) {
+      claimBtnEl.disabled = true;
+      claimBtnEl.textContent = 'Đang lưu…';
+    }
+
+    try {
+      const res = await claimPrizeRemote(name);
+      audio?.playGiftOpen?.();
+      onNameClaimed?.(res.player_name);
+      renderOutcome(res, { alreadySpunNotice: false });
+      showToast?.(`Đã ghi nhận quà cho ${res.player_name}.`);
+    } catch (err) {
+      setClaimError(err.message || 'Không lưu được tên. Vui lòng thử lại.');
+      if (claimBtnEl) {
+        claimBtnEl.disabled = false;
+        claimBtnEl.textContent = 'Nhận quà';
+      }
+    } finally {
+      isClaiming = false;
+    }
   }
 
+  const onClaimKeydown = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      submitClaim();
+    }
+  };
+
+  if (spinBtnEl) spinBtnEl.addEventListener('click', spin);
+  if (claimBtnEl) claimBtnEl.addEventListener('click', submitClaim);
+  if (claimNameInputEl) claimNameInputEl.addEventListener('keydown', onClaimKeydown);
+
   return {
+    prepareModal,
     spin,
     isSpinning: () => isSpinning,
-    resetButton: () => {
-      if (!isSpinning && spinBtnEl) {
-        spinBtnEl.disabled = false;
-        spinBtnEl.textContent = 'Quay';
-      }
-    },
     dispose: () => {
       if (activeTween) activeTween.kill();
       if (spinBtnEl) spinBtnEl.removeEventListener('click', spin);
+      if (claimBtnEl) claimBtnEl.removeEventListener('click', submitClaim);
+      if (claimNameInputEl) claimNameInputEl.removeEventListener('keydown', onClaimKeydown);
     },
   };
 }

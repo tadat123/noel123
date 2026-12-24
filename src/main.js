@@ -108,7 +108,7 @@ function init() {
   const giftsApi = createGifts(island.getSnowSurfaceY);
   const puzzlePieces = createPuzzlePieces(island.getSnowSurfaceY);
   const snow = createSnow(scene);
-  const fireworks = createFireworks(scene, festiveAudio);
+  const fireworks = createFireworks(scene, festiveAudio, camera);
 
   const character = createCharacter('boy', {
     onStep: () => festiveAudio.playStep(),
@@ -229,7 +229,10 @@ function init() {
       quizOptions: document.getElementById('quiz-options'),
       quizFeedback: document.getElementById('quiz-feedback'),
       victoryModal: document.getElementById('victory-modal'),
+      victoryTitle: document.getElementById('victory-title'),
       victoryMessage: document.getElementById('victory-message'),
+      victoryBanner: document.getElementById('victory-banner'),
+      victoryBannerText: document.getElementById('victory-banner-text'),
       btnGotoWheel: document.getElementById('btn-goto-wheel'),
       btnEnterFreeRoam: document.getElementById('btn-enter-free-roam'),
       btnOpenWheel: document.getElementById('btn-open-wheel'),
@@ -238,11 +241,18 @@ function init() {
       wheelCloseX: document.getElementById('wheel-close-x'),
       wheelPointer: document.getElementById('wheel-pointer'),
       prizeWheelCanvas: document.getElementById('prize-wheel-canvas'),
+      wheelStatusMsg: document.getElementById('wheel-status-msg'),
       btnSpinWheel: document.getElementById('btn-spin-wheel'),
       wheelResult: document.getElementById('wheel-result'),
       wheelResultKicker: document.getElementById('wheel-result-kicker'),
       wheelResultTitle: document.getElementById('wheel-result-title'),
       wheelResultDesc: document.getElementById('wheel-result-desc'),
+      wheelClaimForm: document.getElementById('wheel-claim-form'),
+      claimNameInput: document.getElementById('claim-name-input'),
+      claimError: document.getElementById('claim-error'),
+      btnClaimPrize: document.getElementById('btn-claim-prize'),
+      wheelClaimedBox: document.getElementById('wheel-claimed-box'),
+      claimedPlayerName: document.getElementById('claimed-player-name'),
       btnWheelFreeRoam: document.getElementById('btn-wheel-free-roam'),
     },
   });
@@ -350,6 +360,7 @@ function init() {
     characterController,
     gameManager,
     snow,
+    fireworks,
     audio: festiveAudio,
     onFirstGesture: unlockAudio,
     onGiftOpen: (giftData) => {

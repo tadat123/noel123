@@ -371,6 +371,69 @@ kbd {
   display: block;
 }
 
+/* Victory Banner & Title */
+.victory-banner {
+  position: fixed;
+  top: calc(76px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 14;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: max-content;
+  max-width: min(92vw, 440px);
+  padding: 8px 18px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-hard);
+  transition: opacity 240ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.victory-banner.hidden {
+  transform: translateX(-50%) translateY(-8px) scale(0.96);
+}
+
+.victory-banner-icon {
+  width: 16px;
+  height: 16px;
+  fill: var(--gold);
+  stroke: var(--ink);
+  stroke-width: 1.6;
+  flex-shrink: 0;
+}
+
+.victory-banner-text {
+  font: 600 clamp(18px, 2.6vw, 24px)/1.2 var(--font-display);
+  color: var(--red);
+  letter-spacing: -0.01em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.victory-title {
+  font-size: clamp(26px, 5vw, 34px);
+  color: var(--red);
+  margin-right: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 900px) {
+  .victory-banner {
+    top: calc(12px + env(safe-area-inset-top));
+    max-width: min(520px, calc(100vw - 460px));
+  }
+}
+
+@media (max-width: 899px) {
+  body.has-victory-banner .toast {
+    top: calc(134px + env(safe-area-inset-top));
+  }
+}
+
 /* Toast */
 .toast {
   position: fixed;
@@ -886,6 +949,61 @@ kbd {
   margin-bottom: 6px;
 }
 
+.wheel-status {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--paper-2);
+  border-left: 4px solid var(--gold);
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.wheel-status.is-error {
+  background: var(--wrong-bg);
+  border-left-color: var(--red);
+  color: var(--ink);
+}
+
+.wheel-claim-form {
+  margin: 12px 0 12px;
+  padding-top: 12px;
+  border-top: 1.5px dashed var(--ink-3);
+}
+
+.claim-input {
+  margin-bottom: 10px;
+}
+
+.claim-error {
+  color: var(--red);
+  font: 600 13px var(--font-body);
+  margin: -2px 0 10px;
+}
+
+.wheel-claimed-box {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin: 10px 0 12px;
+  border-radius: var(--r-sm);
+  background: var(--right-bg);
+  border: 1.5px solid var(--pine);
+  font-size: 14px;
+}
+
+.claimed-label {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+
+.claimed-name {
+  font-weight: 700;
+  color: var(--ink);
+}
+
 /* Share */
 .share-preview {
   padding: 10px 12px;
@@ -954,6 +1072,19 @@ kbd {
 
   .toast {
     top: calc(64px + env(safe-area-inset-top));
+  }
+
+  .victory-banner {
+    top: calc(64px + env(safe-area-inset-top));
+    padding: 6px 14px;
+  }
+
+  .victory-banner-text {
+    font-size: 16px;
+  }
+
+  body.has-victory-banner .toast {
+    top: calc(112px + env(safe-area-inset-top));
   }
 
   .intro-card {

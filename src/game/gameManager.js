@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { CHARACTER_CONFIG } from '../assets/characterConfig.js';
+import { stripEmoji } from '../utils/text.js';
 import { createCharacterPreviewStage } from './createCharacter.js';
 import { createPrizeWheel } from './createPrizeWheel.js';
 
@@ -97,10 +98,31 @@ export function createGameManager({
     }
   }
 
+  function getMerryChristmasGreeting() {
+    return playerName ? `Merry Christmas, ${playerName}` : 'Merry Christmas';
+  }
+
+  function setVictoryBannerVisible(visible) {
+    if (!dom.victoryBanner) return;
+    if (visible) {
+      if (dom.victoryBannerText) {
+        dom.victoryBannerText.textContent = getMerryChristmasGreeting();
+      }
+      dom.victoryBanner.classList.remove('hidden');
+      document.body.classList.add('has-victory-banner');
+    } else {
+      dom.victoryBanner.classList.add('hidden');
+      document.body.classList.remove('has-victory-banner');
+    }
+  }
+
   // --- Tutorial Modal ---
   function openTutorial(fromState) {
     stateBeforeTutorial = fromState || state;
     state = 'TUTORIAL';
+    if (collectedCount >= totalPieces) {
+      setVictoryBannerVisible(false);
+    }
     setControlsActive();
     dom.tutorialModal.classList.remove('hidden');
   }
@@ -108,13 +130,18 @@ export function createGameManager({
   function closeTutorial() {
     dom.tutorialModal.classList.add('hidden');
     state = stateBeforeTutorial === 'FREE_ROAM' ? 'FREE_ROAM' : 'PLAYING';
+    if (collectedCount >= totalPieces) {
+      setVictoryBannerVisible(true);
+    }
     setControlsActive();
   }
 
   // --- Start Adventure from Character Select ---
   function confirmCharacterStart() {
-    const rawName = (dom.playerNameInput?.value || '').trim().slice(0, 40);
-    playerName = rawName || initialRecipientName || '';
+    const rawInput = dom.playerNameInput
+      ? dom.playerNameInput.value
+      : initialRecipientName || '';
+    playerName = stripEmoji(rawInput).trim().slice(0, 40);
     if (typeof onPlayerNameChange === 'function') {
       onPlayerNameChange(playerName || 'bạn');
     }
@@ -255,16 +282,33 @@ export function createGameManager({
       canvasEl: dom.prizeWheelCanvas,
       pointerEl: dom.wheelPointer,
       spinBtnEl: dom.btnSpinWheel,
+      statusMsgEl: dom.wheelStatusMsg,
       resultBoxEl: dom.wheelResult,
       resultKickerEl: dom.wheelResultKicker,
       resultTitleEl: dom.wheelResultTitle,
       resultDescEl: dom.wheelResultDesc,
+      claimFormEl: dom.wheelClaimForm,
+      claimNameInputEl: dom.claimNameInput,
+      claimErrorEl: dom.claimError,
+      claimBtnEl: dom.btnClaimPrize,
+      claimedBoxEl: dom.wheelClaimedBox,
+      claimedNameEl: dom.claimedPlayerName,
       audio,
-      getPlayerName: () => playerName || 'bạn',
+      getRawPlayerName: () => playerName,
+      onNameClaimed: (claimedName) => {
+        playerName = claimedName;
+        if (typeof onPlayerNameChange === 'function') {
+          onPlayerNameChange(claimedName);
+        }
+        if (dom.playerNameInput) {
+          dom.playerNameInput.value = claimedName;
+        }
+      },
       onPrizeWon: () => {
-        if (fireworks) fireworks.launchSalvo(3, 260);
+        if (fireworks) fireworks.launchFanSalvo(5);
         snow.spawnConfettiBurst(new THREE.Vector3(0, 4.4, 0.5), 40);
       },
+      showToast,
     });
   }
 
@@ -276,25 +320,34 @@ export function createGameManager({
     dom.btnGuide?.classList.add('hidden');
     dom.btnOpenWheel?.classList.remove('hidden');
 
+    const greeting = getMerryChristmasGreeting();
+    setVictoryBannerVisible(true);
+
     audio.playVictoryFanfare();
     character.playCelebrate();
     tree.activateFullTreeCelebration(sceneApi.getTheme());
 
-    // Launch real 3D sky fireworks show around the restored tree!
+    // Launch grand 3D sky fireworks show + continuous ambient bursts around the restored tree!
     if (fireworks) {
-      fireworks.startCelebrationShow(10);
+      fireworks.startCelebrationShow();
     }
 
-    // Burst 3 celebratory confetti fountains around the restored tree
+    // Burst 4 celebratory confetti fountains around the restored tree
     snow.spawnConfettiBurst(new THREE.Vector3(0, 5.1, 0), 42);
-    window.setTimeout(() => snow.spawnConfettiBurst(new THREE.Vector3(-1.8, 3.2, 1.2), 32), 450);
-    window.setTimeout(() => snow.spawnConfettiBurst(new THREE.Vector3(1.8, 3.4, -0.8), 32), 900);
+    window.setTimeout(() => snow.spawnConfettiBurst(new THREE.Vector3(-1.8, 3.2, 1.2), 32), 400);
+    window.setTimeout(() => snow.spawnConfettiBurst(new THREE.Vector3(1.8, 3.4, -0.8), 32), 850);
+    window.setTimeout(() => snow.spawnConfettiBurst(new THREE.Vector3(0, 3.8, -1.6), 36), 1400);
 
     const treeCenter = new THREE.Vector3(0, 2.35, 0);
     sceneApi.runVictoryCameraOrbit(treeCenter, () => {
-      const subject = playerName || 'Bạn';
+      setVictoryBannerVisible(false);
+      if (dom.victoryTitle) {
+        dom.victoryTitle.textContent = greeting;
+      }
       if (dom.victoryMessage) {
-        dom.victoryMessage.textContent = `${subject} đã tìm đủ sáu mảnh. Dưới gốc cây còn sáu hộp quà, và một vòng quay đang chờ.`;
+        dom.victoryMessage.textContent = playerName
+          ? `Chúc ${playerName} một mùa Giáng sinh ấm áp và an lành. Dưới gốc cây còn sáu hộp quà, và một vòng quay đang chờ.`
+          : 'Bạn đã tìm đủ sáu mảnh cho cây thông. Dưới gốc cây còn sáu hộp quà, và một vòng quay đang chờ.';
       }
       dom.victoryModal.classList.remove('hidden');
     });
@@ -302,11 +355,12 @@ export function createGameManager({
 
   function openWheelModal() {
     dom.victoryModal?.classList.add('hidden');
+    setVictoryBannerVisible(false);
     state = 'WHEEL_MODAL';
     setControlsActive();
     dom.wheelModal?.classList.remove('hidden');
     if (prizeWheel && !prizeWheel.isSpinning()) {
-      prizeWheel.resetButton();
+      prizeWheel.prepareModal();
     }
     if (fireworks) {
       fireworks.launchSalvo(2, 280);
@@ -322,6 +376,7 @@ export function createGameManager({
     dom.victoryModal.classList.add('hidden');
     dom.wheelModal?.classList.add('hidden');
     state = 'FREE_ROAM';
+    setVictoryBannerVisible(true);
     setControlsActive();
     showToast?.(
       'Giờ bạn có thể đi dạo, chạm vào cây thông hoặc mở các hộp quà dưới gốc cây.',

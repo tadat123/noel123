@@ -239,9 +239,11 @@ class FestiveAudio {
     });
   }
 
-  playFireworkLaunch() {
+  playFireworkLaunch(volumeScale = 1) {
     const ctx = this._ensureContext();
     if (!ctx) return;
+    const vol = Math.max(0.1, Math.min(1.2, volumeScale));
+    const pitch = 0.88 + Math.random() * 0.26;
     const now = ctx.currentTime;
     const duration = 0.36;
 
@@ -258,12 +260,12 @@ class FestiveAudio {
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
     filter.Q.setValueAtTime(3.2, now);
-    filter.frequency.setValueAtTime(420, now);
-    filter.frequency.exponentialRampToValueAtTime(1650, now + duration);
+    filter.frequency.setValueAtTime(380 * pitch, now);
+    filter.frequency.exponentialRampToValueAtTime(1750 * pitch, now + duration);
 
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.045, now + 0.06);
+    gain.gain.linearRampToValueAtTime(0.048 * vol, now + 0.06);
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
     noise.connect(filter).connect(gain).connect(ctx.destination);
@@ -271,27 +273,30 @@ class FestiveAudio {
     noise.stop(now + duration + 0.02);
   }
 
-  playFireworkBurst() {
+  playFireworkBurst(volumeScale = 1) {
     const ctx = this._ensureContext();
     if (!ctx) return;
+    const vol = Math.max(0.1, Math.min(1.2, volumeScale));
+    const startFreq = 120 + Math.random() * 35;
+    const endFreq = 36 + Math.random() * 10;
     const now = ctx.currentTime;
 
     // Soft low celebratory thump
     const thump = ctx.createOscillator();
     const thumpGain = ctx.createGain();
     thump.type = 'sine';
-    thump.frequency.setValueAtTime(135, now);
-    thump.frequency.exponentialRampToValueAtTime(40, now + 0.18);
+    thump.frequency.setValueAtTime(startFreq, now);
+    thump.frequency.exponentialRampToValueAtTime(endFreq, now + 0.19);
 
-    thumpGain.gain.setValueAtTime(0.085, now);
-    thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+    thumpGain.gain.setValueAtTime(0.095 * vol, now);
+    thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
 
     thump.connect(thumpGain).connect(ctx.destination);
     thump.start(now);
-    thump.stop(now + 0.22);
+    thump.stop(now + 0.24);
 
-    // Sparkling crackle tail
-    const duration = 0.34;
+    // Sparkling highpass crackle tail
+    const duration = 0.36;
     const bufferSize = Math.max(1, Math.floor(ctx.sampleRate * duration));
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
@@ -307,12 +312,39 @@ class FestiveAudio {
     filter.frequency.setValueAtTime(1200, now);
 
     const noiseGain = ctx.createGain();
-    noiseGain.gain.setValueAtTime(0.06, now);
+    noiseGain.gain.setValueAtTime(0.068 * vol, now);
     noiseGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
     noise.connect(filter).connect(noiseGain).connect(ctx.destination);
     noise.start(now);
     noise.stop(now + duration + 0.02);
+
+    // Delayed secondary glittering crackle burst
+    const crackleStart = now + 0.09;
+    const crackleDur = 0.22;
+    const cBufSize = Math.max(1, Math.floor(ctx.sampleRate * crackleDur));
+    const cBuf = ctx.createBuffer(1, cBufSize, ctx.sampleRate);
+    const cData = cBuf.getChannelData(0);
+    for (let i = 0; i < cBufSize; i++) {
+      cData[i] = Math.random() * 2 - 1;
+    }
+
+    const cNoise = ctx.createBufferSource();
+    cNoise.buffer = cBuf;
+
+    const cFilter = ctx.createBiquadFilter();
+    cFilter.type = 'bandpass';
+    cFilter.frequency.setValueAtTime(2400, crackleStart);
+    cFilter.Q.setValueAtTime(1.6, crackleStart);
+
+    const cGain = ctx.createGain();
+    cGain.gain.setValueAtTime(0.001, crackleStart);
+    cGain.gain.linearRampToValueAtTime(0.042 * vol, crackleStart + 0.025);
+    cGain.gain.exponentialRampToValueAtTime(0.001, crackleStart + crackleDur);
+
+    cNoise.connect(cFilter).connect(cGain).connect(ctx.destination);
+    cNoise.start(crackleStart);
+    cNoise.stop(crackleStart + crackleDur + 0.02);
   }
 
   playWheelTick() {

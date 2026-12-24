@@ -53,6 +53,9 @@
           <circle cx="12" cy="12" r="9" />
           <path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" />
         </symbol>
+        <symbol id="i-star" viewBox="0 0 24 24">
+          <path d="M12 3l2.3 6.7L21 12l-6.7 2.3L12 21l-2.3-6.7L3 12l6.7-2.3z" />
+        </symbol>
       </defs>
     </svg>
 
@@ -106,6 +109,12 @@
         </button>
       </div>
     </header>
+
+    <div id="victory-banner" class="victory-banner hidden" role="status" aria-live="polite">
+      <svg class="victory-banner-icon" aria-hidden="true"><use href="#i-star" /></svg>
+      <span id="victory-banner-text" class="victory-banner-text">Merry Christmas</span>
+      <svg class="victory-banner-icon" aria-hidden="true"><use href="#i-star" /></svg>
+    </div>
 
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
@@ -313,9 +322,9 @@
       aria-labelledby="victory-title"
     >
       <div class="modal-backdrop"></div>
-      <article class="modal-card">
-        <p class="eyebrow">Đủ 6/6 mảnh</p>
-        <h2 id="victory-title" class="modal-title">Cây thông đã sáng đèn</h2>
+      <article class="modal-card modal-card--victory">
+        <p class="eyebrow">Đủ 6/6 mảnh · Cây thông đã sáng đèn</p>
+        <h2 id="victory-title" class="modal-title victory-title">Merry Christmas</h2>
         <p id="victory-message" class="modal-text"></p>
         <div class="btn-stack">
           <button id="btn-goto-wheel" class="btn btn-primary btn-block" type="button">
@@ -346,7 +355,7 @@
           <svg class="icon" aria-hidden="true"><use href="#i-close" /></svg>
         </button>
         <h2 id="wheel-title" class="modal-title">Vòng quay quà</h2>
-        <p class="modal-text">Bánh, kẹo, sữa, nước ngọt, móc khóa — hoặc một cái ôm.</p>
+        <p class="modal-text">Mỗi địa chỉ IP có một lượt quay duy nhất sau khi ghép đủ cây thông.</p>
 
         <div class="wheel-stage">
           <div id="wheel-pointer" class="wheel-pointer" aria-hidden="true"></div>
@@ -359,6 +368,8 @@
           ></canvas>
         </div>
 
+        <p id="wheel-status-msg" class="wheel-status hidden" role="status" aria-live="polite"></p>
+
         <button id="btn-spin-wheel" class="btn btn-primary btn-block" type="button">
           Quay
         </button>
@@ -367,6 +378,28 @@
           <p id="wheel-result-kicker" class="eyebrow"></p>
           <h3 id="wheel-result-title" class="wheel-result-title"></h3>
           <p id="wheel-result-desc" class="modal-text"></p>
+
+          <div id="wheel-claim-form" class="wheel-claim-form">
+            <label class="field-label" for="claim-name-input">Tên người nhận quà</label>
+            <input
+              id="claim-name-input"
+              class="text-input claim-input"
+              type="text"
+              maxlength="40"
+              placeholder="Bắt buộc nhập tên để nhận quà"
+              autocomplete="off"
+            />
+            <p id="claim-error" class="claim-error hidden" role="alert"></p>
+            <button id="btn-claim-prize" class="btn btn-primary btn-block" type="button">
+              Nhận quà
+            </button>
+          </div>
+
+          <div id="wheel-claimed-box" class="wheel-claimed-box hidden">
+            <span class="claimed-label">Người nhận</span>
+            <strong id="claimed-player-name" class="claimed-name"></strong>
+          </div>
+
           <button id="btn-wheel-free-roam" class="btn btn-secondary btn-block" type="button">
             Đi dạo quanh đảo
           </button>

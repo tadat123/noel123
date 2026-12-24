@@ -20,6 +20,7 @@ export function setupInteractions({
   characterController,
   gameManager,
   snow,
+  fireworks,
   audio,
   onFirstGesture,
   onFirstInteraction,
@@ -124,6 +125,7 @@ export function setupInteractions({
     audio.playTreeBounce();
     tree.triggerHappySquint(0.95);
     snow.spawnSnowPuffs(new THREE.Vector3(0, 2.7, 0.8), 18);
+    if (fireworks) fireworks.launchFanSalvo(4, { volumeScale: 0.85 });
 
     gsap.killTweensOf(tree.group.scale);
     gsap
@@ -276,6 +278,9 @@ export function setupInteractions({
       );
 
       snow.spawnConfettiBurst(tempWorldPos, 34);
+      if (fireworks && gameManager.isFreeRoam()) {
+        fireworks.launchSalvo(2, 160);
+      }
 
       const timer = window.setTimeout(() => {
         if (typeof onGiftOpen === 'function') onGiftOpen(ud.data);
