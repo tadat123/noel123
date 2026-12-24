@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import gsap from 'gsap';
 import { CHARACTER_CONFIG } from '../assets/characterConfig.js';
 import { createCharacterPreviewStage } from './createCharacter.js';
+import { createPrizeWheel } from './createPrizeWheel.js';
 
 const PROXIMITY_TRIGGER_DIST = 1.6;
 const DIRECT_TAP_DIST = 2.0;
@@ -16,10 +17,12 @@ export function createGameManager({
   character,
   controller,
   puzzlePieces,
+  fireworks,
   snow,
   audio,
   initialRecipientName = '',
   onPlayerNameChange,
+  showToast,
   dom,
 }) {
   let state = 'SELECT_CHARACTER';
@@ -28,12 +31,10 @@ export function createGameManager({
   let playerName = initialRecipientName || '';
   let activeQuizPiece = null;
   let nearbyPiece = null;
+  let lastNearbyId = null;
   let collectedCount = 0;
   let quizLocked = false;
   const totalPieces = puzzlePieces.pieces.length;
-
-  const isTouchDevice = () =>
-    window.matchMedia('(pointer: coarse), (max-width: 767px)').matches;
 
   // --- Character Select Live 3D Preview Stage ---
   let previewStage = null;
@@ -81,7 +82,7 @@ export function createGameManager({
 
   function setProgressUI() {
     if (dom.puzzleCountEl) {
-      dom.puzzleCountEl.textContent = `${collectedCount} / ${totalPieces}`;
+      dom.puzzleCountEl.textContent = `${collectedCount}/${totalPieces}`;
     }
     if (dom.puzzleDotsEl) {
       const dots = dom.puzzleDotsEl.querySelectorAll('.progress-dot');
@@ -97,22 +98,10 @@ export function createGameManager({
   }
 
   // --- Tutorial Modal ---
-  function updateTutorialCopy() {
-    if (!dom.tutStep1Desc) return;
-    if (isTouchDevice()) {
-      dom.tutStep1Desc.textContent =
-        'Chạm trực tiếp lên mặt tuyết để nhân vật tự đi tới, hoặc kéo Joystick ảo ở góc dưới trái.';
-    } else {
-      dom.tutStep1Desc.textContent =
-        'Dùng phím WASD / Mũi tên để di chuyển, hoặc Click thẳng lên mặt tuyết để nhân vật đi tới.';
-    }
-  }
-
   function openTutorial(fromState) {
     stateBeforeTutorial = fromState || state;
     state = 'TUTORIAL';
     setControlsActive();
-    updateTutorialCopy();
     dom.tutorialModal.classList.remove('hidden');
   }
 
@@ -161,7 +150,8 @@ export function createGameManager({
     dom.btnOpenQuiz?.classList.add('hidden');
 
     const data = pieceEntry.data;
-    dom.quizChip.textContent = `${data.pieceName} • ${data.stationName}`;
+    const optionKeys = ['A', 'B', 'C', 'D'];
+    dom.quizChip.textContent = `Mảnh ${data.order}/6 · ${data.stationName}`;
     dom.quizQuestion.textContent = data.question;
     dom.quizFeedback.textContent = '';
     dom.quizFeedback.className = 'quiz-feedback hidden';
@@ -170,8 +160,17 @@ export function createGameManager({
     data.options.forEach((optText, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'quiz-option-btn';
-      btn.textContent = optText;
+      btn.className = 'quiz-option';
+
+      const keySpan = document.createElement('span');
+      keySpan.className = 'quiz-option-key';
+      keySpan.textContent = optionKeys[idx] || String(idx + 1);
+
+      const textSpan = document.createElement('span');
+      textSpan.className = 'quiz-option-text';
+      textSpan.textContent = optText;
+
+      btn.append(keySpan, textSpan);
       btn.addEventListener('click', () => handleAnswer(idx, btn));
       dom.quizOptions.appendChild(btn);
     });
@@ -198,10 +197,10 @@ export function createGameManager({
       audio.playGiftOpen();
       btnEl.classList.add('is-correct');
 
-      const allBtns = dom.quizOptions.querySelectorAll('.quiz-option-btn');
+      const allBtns = dom.quizOptions.querySelectorAll('.quiz-option');
       allBtns.forEach((b) => (b.disabled = true));
 
-      dom.quizFeedback.textContent = data.successNote || 'Chính xác!';
+      dom.quizFeedback.textContent = data.successNote || 'Chính xác.';
       dom.quizFeedback.className = 'quiz-feedback is-success';
 
       const pieceToAssemble = activeQuizPiece;
@@ -210,20 +209,17 @@ export function createGameManager({
         activeQuizPiece = null;
         quizLocked = false;
         assemblePiece(pieceToAssemble);
-      }, 650);
+      }, 900);
     } else {
       audio.playWrong();
       btnEl.classList.add('is-wrong');
+      btnEl.disabled = true;
       dom.quizCard.classList.remove('shake');
       void dom.quizCard.offsetWidth;
       dom.quizCard.classList.add('shake');
 
-      dom.quizFeedback.textContent = data.hint || 'Chưa đúng rồi, thử chọn lại nhé!';
+      dom.quizFeedback.textContent = data.hint || 'Chưa đúng, thử lại nhé.';
       dom.quizFeedback.className = 'quiz-feedback is-hint';
-
-      window.setTimeout(() => {
-        btnEl.classList.remove('is-wrong');
-      }, 480);
     }
   }
 
@@ -252,16 +248,42 @@ export function createGameManager({
     });
   }
 
+  // --- Prize Wheel Setup ---
+  let prizeWheel = null;
+  if (dom.prizeWheelCanvas) {
+    prizeWheel = createPrizeWheel({
+      canvasEl: dom.prizeWheelCanvas,
+      pointerEl: dom.wheelPointer,
+      spinBtnEl: dom.btnSpinWheel,
+      resultBoxEl: dom.wheelResult,
+      resultKickerEl: dom.wheelResultKicker,
+      resultTitleEl: dom.wheelResultTitle,
+      resultDescEl: dom.wheelResultDesc,
+      audio,
+      getPlayerName: () => playerName || 'bạn',
+      onPrizeWon: () => {
+        if (fireworks) fireworks.launchSalvo(3, 260);
+        snow.spawnConfettiBurst(new THREE.Vector3(0, 4.4, 0.5), 40);
+      },
+    });
+  }
+
   function triggerVictorySequence() {
     state = 'VICTORY';
     setControlsActive();
     controller.setGuideVisible(false);
     dom.btnOpenQuiz?.classList.add('hidden');
     dom.btnGuide?.classList.add('hidden');
+    dom.btnOpenWheel?.classList.remove('hidden');
 
     audio.playVictoryFanfare();
     character.playCelebrate();
     tree.activateFullTreeCelebration(sceneApi.getTheme());
+
+    // Launch real 3D sky fireworks show around the restored tree!
+    if (fireworks) {
+      fireworks.startCelebrationShow(10);
+    }
 
     // Burst 3 celebratory confetti fountains around the restored tree
     snow.spawnConfettiBurst(new THREE.Vector3(0, 5.1, 0), 42);
@@ -270,22 +292,41 @@ export function createGameManager({
 
     const treeCenter = new THREE.Vector3(0, 2.35, 0);
     sceneApi.runVictoryCameraOrbit(treeCenter, () => {
-      const winner = playerName || 'bạn';
+      const subject = playerName || 'Bạn';
       if (dom.victoryMessage) {
-        dom.victoryMessage.textContent = `Chúc mừng ${winner} đã tìm đủ cả 6 mảnh và thắp sáng lại cây thông Giáng sinh! Bây giờ bạn có thể đi dạo tự do và mở cả 6 hộp quà bí mật dưới gốc cây nhé!`;
+        dom.victoryMessage.textContent = `${subject} đã tìm đủ sáu mảnh. Dưới gốc cây còn sáu hộp quà, và một vòng quay đang chờ.`;
       }
       dom.victoryModal.classList.remove('hidden');
     });
   }
 
+  function openWheelModal() {
+    dom.victoryModal?.classList.add('hidden');
+    state = 'WHEEL_MODAL';
+    setControlsActive();
+    dom.wheelModal?.classList.remove('hidden');
+    if (prizeWheel && !prizeWheel.isSpinning()) {
+      prizeWheel.resetButton();
+    }
+    if (fireworks) {
+      fireworks.launchSalvo(2, 280);
+    }
+  }
+
+  function closeWheelModal() {
+    dom.wheelModal?.classList.add('hidden');
+    enterFreeRoam();
+  }
+
   function enterFreeRoam() {
     dom.victoryModal.classList.add('hidden');
+    dom.wheelModal?.classList.add('hidden');
     state = 'FREE_ROAM';
     setControlsActive();
-    dom.hintBadge?.classList.remove('faded');
-    if (dom.hintBadge) {
-      dom.hintBadge.textContent = 'Đi dạo tự do • Chạm cây thông hoặc mở 6 hộp quà nhé! 🎁';
-    }
+    showToast?.(
+      'Giờ bạn có thể đi dạo, chạm vào cây thông hoặc mở các hộp quà dưới gốc cây.',
+      4200
+    );
   }
 
   // --- Direct 3D Tap on Puzzle Piece ---
@@ -350,11 +391,56 @@ export function createGameManager({
 
   dom.quizCloseX?.addEventListener('click', closeQuizModal);
   dom.quizBackdrop?.addEventListener('click', closeQuizModal);
+  dom.btnGotoWheel?.addEventListener('click', openWheelModal);
+  dom.btnOpenWheel?.addEventListener('click', () => {
+    if (collectedCount >= totalPieces && (state === 'FREE_ROAM' || state === 'VICTORY')) {
+      openWheelModal();
+    }
+  });
+  dom.wheelCloseX?.addEventListener('click', closeWheelModal);
+  dom.wheelBackdrop?.addEventListener('click', closeWheelModal);
+  dom.btnWheelFreeRoam?.addEventListener('click', closeWheelModal);
   dom.btnEnterFreeRoam?.addEventListener('click', enterFreeRoam);
+
+  // Keyboard shortcuts: E/Enter to open nearby challenge, 1-4 / A-D to answer quiz
+  const onKeydown = (e) => {
+    const tag = e.target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || e.repeat) return;
+
+    if (state === 'PLAYING' && nearbyPiece && (e.code === 'KeyE' || e.code === 'Enter')) {
+      e.preventDefault();
+      openQuiz(nearbyPiece);
+      return;
+    }
+
+    if (state === 'QUIZ_MODAL' && !quizLocked) {
+      const keyMap = {
+        Digit1: 0,
+        Digit2: 1,
+        Digit3: 2,
+        Digit4: 3,
+        KeyA: 0,
+        KeyB: 1,
+        KeyC: 2,
+        KeyD: 3,
+      };
+      const idx = keyMap[e.code];
+      if (idx !== undefined) {
+        const btns = dom.quizOptions.querySelectorAll('.quiz-option');
+        const target = btns[idx];
+        if (target && !target.disabled) {
+          target.click();
+        }
+      }
+    }
+  };
+  window.addEventListener('keydown', onKeydown);
 
   // Per-frame proximity & arrow update
   function update() {
     if (state !== 'PLAYING') {
+      lastNearbyId = null;
+      nearbyPiece = null;
       dom.btnOpenQuiz?.classList.add('hidden');
       controller.setGuideTarget(null);
       return;
@@ -362,6 +448,7 @@ export function createGameManager({
 
     const nearest = puzzlePieces.getNearestUncollected(character.group.position);
     if (!nearest) {
+      lastNearbyId = null;
       nearbyPiece = null;
       dom.btnOpenQuiz?.classList.add('hidden');
       controller.setGuideTarget(null);
@@ -372,17 +459,27 @@ export function createGameManager({
 
     if (nearest.distance <= PROXIMITY_TRIGGER_DIST) {
       nearbyPiece = nearest.piece;
-      if (dom.btnOpenQuiz) {
-        dom.btnOpenQuiz.textContent = `✨ Mở thử thách — Mảnh ${nearest.piece.data.order}`;
-        dom.btnOpenQuiz.classList.remove('hidden');
+      if (dom.btnOpenQuiz && lastNearbyId !== nearest.piece.id) {
+        lastNearbyId = nearest.piece.id;
+        dom.btnOpenQuiz.textContent = `Mở thử thách · Mảnh ${nearest.piece.data.order}`;
+        const kbdEl = document.createElement('kbd');
+        kbdEl.className = 'only-desktop';
+        kbdEl.textContent = 'E';
+        dom.btnOpenQuiz.appendChild(kbdEl);
       }
+      dom.btnOpenQuiz?.classList.remove('hidden');
     } else {
+      lastNearbyId = null;
       nearbyPiece = null;
       dom.btnOpenQuiz?.classList.add('hidden');
     }
   }
 
   function handleEscape() {
+    if (state === 'WHEEL_MODAL') {
+      closeWheelModal();
+      return true;
+    }
     if (state === 'QUIZ_MODAL') {
       closeQuizModal();
       return true;
@@ -410,7 +507,9 @@ export function createGameManager({
     guideToNearestPiece,
     update,
     dispose: () => {
+      window.removeEventListener('keydown', onKeydown);
       if (previewStage) previewStage.dispose();
+      if (prizeWheel) prizeWheel.dispose();
     },
   };
 }

@@ -526,7 +526,7 @@ export function createCharacterPreviewStage(canvasEl, initialGender = 'boy') {
 
   const ringGeo = new THREE.TorusGeometry(0.7, 0.032, 10, 32);
   const ringMat = new THREE.MeshStandardMaterial({
-    color: 0x93c5fd,
+    color: 0xd9a441,
     roughness: 0.45,
     metalness: 0.08,
   });

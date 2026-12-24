@@ -1,9 +1,17 @@
+import '@fontsource/fraunces/400.css';
+import '@fontsource/fraunces/600.css';
+import '@fontsource/be-vietnam-pro/400.css';
+import '@fontsource/be-vietnam-pro/500.css';
+import '@fontsource/be-vietnam-pro/600.css';
+import '@fontsource/be-vietnam-pro/700.css';
 import * as THREE from 'three';
+import { stripEmoji } from './utils/text.js';
 import { setupScene } from './scene/setupScene.js';
 import { createIsland } from './scene/createIsland.js';
 import { createTree } from './scene/createTree.js';
 import { createGifts } from './scene/createGifts.js';
 import { createSnow } from './scene/createSnow.js';
+import { createFireworks } from './scene/createFireworks.js';
 import { createCharacter } from './game/createCharacter.js';
 import { createCharacterController } from './game/characterController.js';
 import { createPuzzlePieces } from './game/createPuzzlePieces.js';
@@ -100,6 +108,7 @@ function init() {
   const giftsApi = createGifts(island.getSnowSurfaceY);
   const puzzlePieces = createPuzzlePieces(island.getSnowSurfaceY);
   const snow = createSnow(scene);
+  const fireworks = createFireworks(scene, festiveAudio);
 
   const character = createCharacter('boy', {
     onStep: () => festiveAudio.playStep(),
@@ -139,18 +148,13 @@ function init() {
   const metaThemeColor = document.getElementById('meta-theme-color');
   const hudTop = document.getElementById('hud-top');
   const controlsBar = document.getElementById('controls-bar');
-  const hintBadge = document.getElementById('hint-badge');
   const giftProgress = document.getElementById('gift-progress');
   const giftCountEl = document.getElementById('gift-count');
-  const trollToast = document.getElementById('troll-toast');
+  const toastEl = document.getElementById('toast');
 
   const btnTheme = document.getElementById('btn-theme');
-  const themeIcon = document.getElementById('theme-icon');
-  const themeLabel = document.getElementById('theme-label');
   const btnSnow = document.getElementById('btn-snow');
   const btnAudio = document.getElementById('btn-audio');
-  const audioIcon = document.getElementById('audio-icon');
-  const audioLabel = document.getElementById('audio-label');
   const btnShare = document.getElementById('btn-share');
 
   // Wish Modal
@@ -171,6 +175,15 @@ function init() {
   const shareCloseX = document.getElementById('share-close-x');
   const shareCloseBtn = document.getElementById('share-close-btn');
 
+  // --- Toast ---
+  let toastTimer = null;
+  function showToast(text, ms = 3400) {
+    toastEl.textContent = stripEmoji(text);
+    toastEl.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => toastEl.classList.add('hidden'), ms);
+  }
+
   // --- Game Manager ---
   const gameManager = createGameManager({
     sceneApi,
@@ -178,16 +191,17 @@ function init() {
     character,
     controller: characterController,
     puzzlePieces,
+    fireworks,
     snow,
     audio: festiveAudio,
     initialRecipientName: recipientParam,
     onPlayerNameChange: (name) => {
       activeDisplayName = name || 'bạn';
     },
+    showToast,
     dom: {
       hudTop,
       controlsBar,
-      hintBadge,
       joystickEl,
       puzzleProgressPill: document.getElementById('puzzle-progress'),
       puzzleCountEl: document.getElementById('puzzle-count'),
@@ -205,7 +219,6 @@ function init() {
       tutorialModal: document.getElementById('tutorial-modal'),
       tutorialBackdrop: document.getElementById('tutorial-backdrop'),
       tutorialCloseX: document.getElementById('tutorial-close-x'),
-      tutStep1Desc: document.getElementById('tut-step1-desc'),
       btnCloseTutorial: document.getElementById('btn-close-tutorial'),
       quizModal: document.getElementById('quiz-modal'),
       quizBackdrop: document.getElementById('quiz-backdrop'),
@@ -217,7 +230,20 @@ function init() {
       quizFeedback: document.getElementById('quiz-feedback'),
       victoryModal: document.getElementById('victory-modal'),
       victoryMessage: document.getElementById('victory-message'),
+      btnGotoWheel: document.getElementById('btn-goto-wheel'),
       btnEnterFreeRoam: document.getElementById('btn-enter-free-roam'),
+      btnOpenWheel: document.getElementById('btn-open-wheel'),
+      wheelModal: document.getElementById('wheel-modal'),
+      wheelBackdrop: document.getElementById('wheel-backdrop'),
+      wheelCloseX: document.getElementById('wheel-close-x'),
+      wheelPointer: document.getElementById('wheel-pointer'),
+      prizeWheelCanvas: document.getElementById('prize-wheel-canvas'),
+      btnSpinWheel: document.getElementById('btn-spin-wheel'),
+      wheelResult: document.getElementById('wheel-result'),
+      wheelResultKicker: document.getElementById('wheel-result-kicker'),
+      wheelResultTitle: document.getElementById('wheel-result-title'),
+      wheelResultDesc: document.getElementById('wheel-result-desc'),
+      btnWheelFreeRoam: document.getElementById('btn-wheel-free-roam'),
     },
   });
 
@@ -228,27 +254,16 @@ function init() {
   function markGiftOpened(id) {
     if (openedGiftIds.has(id)) return;
     openedGiftIds.add(id);
-    giftCountEl.textContent = `${openedGiftIds.size} / ${totalGifts}`;
+    giftCountEl.textContent = `${openedGiftIds.size}/${totalGifts}`;
     giftProgress.classList.remove('bump');
     void giftProgress.offsetWidth;
     giftProgress.classList.add('bump');
   }
 
-  // --- Troll Toast ---
-  let toastTimer = null;
-  function showTrollToast(text) {
-    trollToast.textContent = text;
-    trollToast.classList.remove('hidden');
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => {
-      trollToast.classList.add('hidden');
-    }, 3400);
-  }
-
   // --- Wish Modal ---
   function openWishModal(giftData) {
-    wishChip.textContent = giftData.label || 'Hộp Quà Bí Mật';
-    wishTitle.textContent = giftData.title || 'Lời Chúc Giáng Sinh';
+    wishChip.textContent = giftData.label || 'Hộp quà bí mật';
+    wishTitle.textContent = stripEmoji(giftData.title || 'Lời chúc Giáng sinh');
     wishMessage.textContent = (giftData.message || '').replaceAll('{name}', activeDisplayName);
     wishModal.classList.remove('hidden');
   }
@@ -279,7 +294,7 @@ function init() {
     closeWishModal();
     recipientInput.value = activeDisplayName !== 'bạn' ? activeDisplayName : recipientParam;
     updateSharePreview();
-    btnCopyLink.textContent = 'Sao chép link 📋';
+    btnCopyLink.textContent = 'Sao chép liên kết';
     shareModal.classList.remove('hidden');
   }
 
@@ -307,9 +322,11 @@ function init() {
       copied = copyTextFallback(url);
     }
 
-    btnCopyLink.textContent = copied ? 'Đã sao chép! ✅' : 'Hãy copy tay nhé 👆';
+    btnCopyLink.textContent = copied
+      ? 'Đã sao chép'
+      : 'Không sao chép được — hãy chọn và copy thủ công';
     window.setTimeout(() => {
-      btnCopyLink.textContent = 'Sao chép link 📋';
+      btnCopyLink.textContent = 'Sao chép liên kết';
     }, 2200);
   });
 
@@ -335,15 +352,12 @@ function init() {
     snow,
     audio: festiveAudio,
     onFirstGesture: unlockAudio,
-    onFirstInteraction: () => {
-      hintBadge.classList.add('faded');
-    },
     onGiftOpen: (giftData) => {
       markGiftOpened(giftData.id);
       openWishModal(giftData);
     },
     onTrollDodge: (toastText) => {
-      showTrollToast(toastText);
+      showToast(toastText);
     },
   });
 
@@ -362,9 +376,10 @@ function init() {
       metaThemeColor.setAttribute('content', isDay ? '#dbeafe' : '#0f172a');
     }
 
-    themeIcon.textContent = isDay ? '☀️' : '🌙';
-    themeLabel.textContent = isDay ? 'Pastel' : 'Đêm';
-    btnTheme.classList.toggle('active', isDay);
+    btnTheme.setAttribute('aria-pressed', String(isDay));
+    const label = isDay ? 'Chuyển sang ban đêm' : 'Chuyển sang ban ngày';
+    btnTheme.dataset.tip = label;
+    btnTheme.setAttribute('aria-label', label);
   });
 
   btnSnow.addEventListener('click', () => {
@@ -378,10 +393,10 @@ function init() {
   btnAudio.addEventListener('click', () => {
     const enabled = festiveAudio.toggle();
     if (enabled) unlockAudio();
-    btnAudio.classList.toggle('active', enabled);
     btnAudio.setAttribute('aria-pressed', String(enabled));
-    audioIcon.textContent = enabled ? '🔊' : '🔇';
-    audioLabel.textContent = enabled ? 'Âm thanh' : 'Tắt tiếng';
+    const label = enabled ? 'Tắt âm thanh' : 'Bật âm thanh';
+    btnAudio.dataset.tip = label;
+    btnAudio.setAttribute('aria-label', label);
   });
 
   btnShare.addEventListener('click', () => {
@@ -415,6 +430,7 @@ function init() {
     characterController.update(dt, elapsed);
     gameManager.update();
     snow.update(dt, elapsed);
+    fireworks.update(dt);
 
     // Third-person smooth camera tracking during active movement
     if (gameManager.canMove() || gameManager.getState() === 'ASSEMBLING') {
